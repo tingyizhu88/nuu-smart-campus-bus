@@ -1,0 +1,27 @@
+flowchart TB
+  U[學生與教職員] --> P[手機 PWA]
+  P --> L[裝置收藏與步行設定]
+  P --> M[經核對的站牌地圖與外部導航]
+  subgraph Render
+    W[Gunicorn 與 Flask 網站與 API]
+    Q[共用班次與站序判斷]
+    A[問答協調器]
+    R[公告檢索 RAG]
+    T[5815 動態轉接與短期快取]
+    DB[(唯讀 CSV 與 JSON 快照)]
+    W --> Q
+    W --> A
+    A -->|唯讀工具| Q
+    A --> R
+    Q --> DB
+    R --> DB
+    Q --> T
+  end
+  P -->|查詢、地圖、圖表、問答| W
+  A -->|最少必要內容| AI[選配語言模型]
+  T -->|確認路線識別後啟用| X[交通部 TDX]
+  P -.->|動態備援| I[iBus]
+  S[校方公告、班表、校曆與客運站序] --> V[維護者核對與版本化匯入]
+  V --> G
+  C[Codex 本機開發] --> G[GitHub PR 與 Actions 測試]
+  G -->|主分支通過後部署至 Render| W
