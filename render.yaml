@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: nuu-smart-shuttle
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
