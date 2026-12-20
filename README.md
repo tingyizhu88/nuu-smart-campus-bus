@@ -1,3 +1,40 @@
+# 聯大智慧校園公車 Web App
+
+## 啟動與驗收
+
+使用 Python 3.12，於本目錄執行以下指令。
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt pytest
+.venv/bin/python -m pytest -q
+.venv/bin/gunicorn app:app --workers 2 --threads 4 --timeout 120 --bind 127.0.0.1:8065 --no-control-socket
+```
+
+開啟 http://127.0.0.1:8065 ，選 2026-12-21 苗栗火車站往八甲 07:25，應顯示 07:40 往彎瓦，改為 07:41 後應列 08:20 延長專車。舊練習入口保存在 practice.py，未接入正式路由。
+
+## 部署
+
+將本目錄連同 data、services、static、templates、render.yaml 提交至 GitHub。Render 以 Blueprint 連結該儲存庫並套用 render.yaml，部署後檢查 /healthz 和上述查詢。Dockerfile 是另一個可選入口。請勿提交 .env 或虛擬環境。環境變數需由執行環境注入，程式不自動讀取 .env。
+
+TDX_CLIENT_ID 與 TDX_CLIENT_SECRET 同時設定後才查詢動態。各 worker 獨立快取權杖和 30 秒到站資料。未設定時顯示靜態提示。問答採 JSON 關鍵字檢索及固定答案，設定 OPENAI_API_KEY 或 GEMINI_API_KEY 後會將問題送往外部模型選擇工具，可用 LLM_MODEL 更改模型。班次只由程式回傳。上線啟用付費服務前請設定額度及流量限制。
+
+## API
+
+- GET /api/schedule 和 /api/stats 共用查詢。origin 與 destination 使用火車站、二坪山、八甲、高鐵，date 為 YYYY-MM-DD，time 為 HH:MM，keyword 選填。rows 包含指定分鐘，hours 為全天 24 個時段。
+- GET /api/live?route=5815 支援 5815、5664、5658、101B，方向代碼沿用 TDX。
+- POST /api/ask 接受 JSON 文字欄位 question 及上述查詢條件。自然語言支援站名、今天、明天、HH:MM 等常見格式，複雜日期請使用表單。
+
+## 資料維護
+
+2026-12-20 核對[聯大分站班表](https://ppm.nuu.edu.tw/p/405-1045-72474,c7378.php)、[校曆](https://curr.nuu.edu.tw/var/file/76/1076/img/665/442001055.pdf)、[5815](https://www.taiwanbus.tw/eBUSPage/Query/QueryResult.aspx?lan=C&rno=58150)及[轉乘資訊](https://doct.nuu.edu.tw/p/404-1062-75088.php?Lang=zh-tw)。原下載兩份 CSV 完全相同，改用分站資料。四份 CSV 中 destination 以 | 分隔可達區域，八甲採圓環時間。更換班表或 JSON 後請重新啟動。學期外只列 5815 供參考。
+
+前站晚間四班依前站表與兩校區延長班次於上課日列為一般班次。連休末日若隔天上課則推估增開，補課週等需依公告更新 data/nuu_rules.json 的 overrides，例如 {"2026-12-20":"假日"} 可取消該日增開。支援上課日、假日、收假日。校曆無法反映臨時停駛。未帶卡費率沿用訪談，尚待[校方確認](https://ppm.nuu.edu.tw/p/412-1045-7377.php)。計程車區間依[苗栗縣日間費率](https://www.miaoli.gov.tw/News_Content2.aspx?n=285&s=897265&sms=9462)試算 3 至 10 公里，非實際路線報價。
+
+以下保留原始需求與未來規劃，實作範圍以上方說明為準。
+
+---
+
 # 聯大智慧校園公車｜系統分析與設計
 
 **首頁要讓趕課的人看清楚三件事：下一班幾點、車頭寫什麼、站在哪一側。** 建議沿用 Python 經驗，做手機優先、免登入、可加入主畫面的繁體中文 PWA。首版只查直達車。以訪談中的模擬學生經驗形成設計假設，另找新生、跨校區學生與教職員實測。

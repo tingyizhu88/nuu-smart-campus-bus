@@ -1,38 +1,50 @@
-from flask import Flask, render_template_string, request
-
-app = Flask(__name__)
-
-
-@app.get("/healthz")
-def health():
-    return {"status": "ok", "mode": "demo"}
+from flask import Flask, render_template, request
+from services.schedule_service import STOPS, query
+from services.ai_assistant import ask
+from services.tdx_service import live
 
 
-@app.get("/")
-def home():
-    time = request.args.get("time", "07:25")
-    if time not in ("07:25", "07:41"):
-        return "請選擇練習時間", 400
-    return render_template_string("""<!doctype html>
-<html lang="zh-Hant"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>聯大智慧校園公車｜搭車練習</title>
-<style>
-body{max-width:32rem;margin:10vh auto;padding:1rem;background:#f6f3eb;color:#214839;font:1.1rem/1.7 system-ui}
-article{padding:1.3rem;background:white;border-radius:1rem}
-strong{color:#874019}h1{font-size:1.55rem}b{font-size:2rem}
-a{display:block;text-align:center;padding:.8rem;background:#214839;color:white;border-radius:.7rem;text-decoration:none}
-</style>
-<strong>搭車練習｜虛構班次，請勿用於實際搭車</strong>
-<h1>苗栗火車站前站 → 八甲校區</h1>
-<article>模擬時間 {{ time }} · 下一班<br>
-{% if time == '07:25' %}
-<b>07:40</b>　5815 往彎瓦
-<p>練習提示：到前站廣場北側的候車亭等車。</p>
-<a href="/?time=07:41">錯過這班，查下一班</a>
-{% else %}
-<b>08:20</b>　延長專車
-<p>07:40 的模擬班次已發車。</p>
-<a href="/">重新練習</a>
-{% endif %}
-</article></html>""", time=time)
+def create_app():
+    app = Flask(__name__)
+    app.config["MAX_CONTENT_LENGTH"] = 8192
+
+    @app.after_request
+    def headers(response):
+        response.headers.update({
+            "X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer",
+            "Content-Security-Policy":"default-src 'self'; script-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+            "Cache-Control":"no-store"})
+        return response
+
+    @app.errorhandler(ValueError)
+    def invalid(error):
+        return {"error":str(error)},400
+
+    @app.get("/")
+    def index():
+        return render_template("index.html",stops=STOPS)
+
+    @app.get("/healthz")
+    def health():
+        return {"status":"ok"}
+
+    @app.get("/api/schedule")
+    @app.get("/api/stats")
+    def schedule():
+        return query(request.args)
+
+    @app.get("/api/live")
+    def dynamic():
+        return live(request.args.get("route","5815"))
+
+    @app.post("/api/ask")
+    def assistant():
+        body = request.get_json()
+        if not isinstance(body,dict) or not all(isinstance(v,str) for v in body.values()):
+            raise ValueError("請使用文字欄位")
+        return {"answer":ask(body)}
+
+    return app
+
+
+app = create_app()
